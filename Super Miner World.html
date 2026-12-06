@@ -1,0 +1,1992 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Super Miner World</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: 'Nunito', sans-serif;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    .btn-anim {
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .btn-anim:hover {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+    }
+    .btn-anim:active {
+      transform: translateY(1px) scale(0.97);
+    }
+    .touch-pad-btn {
+      background: rgba(15, 23, 42, 0.72);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(6px);
+      touch-action: none;
+    }
+    .touch-pad-btn:active, .touch-pad-btn.active {
+      transform: scale(0.92);
+      background: rgba(251, 191, 36, 0.42);
+      border-color: #fbbf24;
+    }
+    @keyframes gentleFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .float-badge {
+      animation: gentleFloat 2.8s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="text-white">
+  <!-- Tela de Jogo em Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD Superior (Fases e Modal de Resultado) -->
+  <header id="hud" class="hidden fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="glass rounded-2xl px-3 py-2 flex flex-wrap items-center gap-3 sm:gap-5 pointer-events-auto">
+        <!-- Vida -->
+        <div class="min-w-[115px] sm:min-w-[140px]">
+          <div class="flex justify-between text-xs font-extrabold mb-1">
+            <span class="text-rose-400">❤️ VIDA</span>
+            <span id="hudHpText">100/100</span>
+          </div>
+          <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600/70 p-0.5">
+            <div id="hudHpBar" class="h-full rounded-full bg-gradient-to-r from-rose-600 via-red-500 to-rose-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Fome -->
+        <div class="min-w-[125px] sm:min-w-[155px]">
+          <div class="flex justify-between text-xs font-extrabold mb-1">
+            <span class="text-amber-400">🍖 FOME</span>
+            <span id="hudHungerTag" class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">ESTÁVEL</span>
+          </div>
+          <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-600/70 p-0.5">
+            <div id="hudHungerBar" class="h-full rounded-full bg-gradient-to-r from-amber-600 via-orange-500 to-yellow-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Recursos -->
+        <div class="flex items-center gap-2 pl-1 sm:pl-2 border-l border-slate-700">
+          <div class="flex items-center gap-1.5 bg-slate-800/90 px-2.5 py-1 rounded-xl border border-slate-600/50">
+            <span class="w-3.5 h-3.5 rounded-sm bg-slate-950 border border-slate-400 inline-block"></span>
+            <span class="text-xs text-slate-300 font-bold hidden md:inline">Carvão:</span>
+            <span id="hudCoal" class="text-sm font-extrabold text-amber-300">0</span>
+          </div>
+          <div class="flex items-center gap-1.5 bg-slate-800/90 px-2.5 py-1 rounded-xl border border-slate-600/50">
+            <span class="w-3.5 h-3.5 rounded-sm bg-sky-200 border border-sky-400 inline-block"></span>
+            <span class="text-xs text-slate-300 font-bold hidden md:inline">Ferro:</span>
+            <span id="hudIron" class="text-sm font-extrabold text-sky-300">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Informações da Fase + Ações Rápidas -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div class="glass rounded-2xl px-3 py-1.5 text-right hidden sm:block">
+          <div id="hudWorldLabel" class="text-[11px] uppercase tracking-wider text-amber-300 font-extrabold">Mundo 1</div>
+          <div id="hudStageLabel" class="text-sm font-display font-bold text-white">Fase 1 - Pacífica</div>
+        </div>
+        <button id="btnSoundToggle" type="button" class="btn-anim glass w-11 h-11 rounded-2xl flex items-center justify-center text-lg" title="Som">🔊</button>
+        <button id="btnOpenMap" type="button" class="btn-anim glass px-3.5 h-11 rounded-2xl flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-300">
+          <span>🗺️</span>
+          <span>Mapa</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de Vida do Chefão Zumbi (Fase 4 - Hard) -->
+    <div id="bossBarContainer" class="hidden max-w-xl mx-auto mt-2 glass rounded-2xl px-4 py-2 border-purple-500/40">
+      <div class="flex justify-between text-xs font-extrabold mb-1">
+        <span class="text-purple-300">👑 <span id="bossNameText">CHEFÃO ZUMBI</span></span>
+        <span id="bossHpText" class="text-rose-300">240 / 240</span>
+      </div>
+      <div class="w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-purple-500/50 p-0.5">
+        <div id="bossHpFill" class="h-full rounded-full bg-gradient-to-r from-purple-600 via-fuchsia-500 to-rose-500 transition-all duration-150" style="width:100%"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Dica de Teclado (Desktop) -->
+  <div id="desktopHint" class="hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:flex items-center gap-4 glass rounded-full px-5 py-1.5 text-xs text-slate-200">
+    <span><strong class="text-amber-300">A/D ou ◀/▶</strong> Mover</span>
+    <span><strong class="text-amber-300">W / Espaço</strong> Pular</span>
+    <span><strong class="text-amber-300">S/▼ + Pular</strong> Descer Plataforma</span>
+    <span><strong class="text-sky-300">Z / J</strong> ⛏️ Picareta</span>
+    <span><strong class="text-rose-300">X / K</strong> ⚔️ Espada</span>
+  </div>
+
+  <!-- Controles Touch (Mobile / Tablet) -->
+  <div id="touchPad" class="hidden fixed bottom-3 left-0 right-0 z-20 px-4 flex items-end justify-between md:hidden pointer-events-none">
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="padLeft" type="button" class="touch-pad-btn w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-bold">◀</button>
+      <button id="padDown" type="button" class="touch-pad-btn w-12 h-14 rounded-2xl flex items-center justify-center text-xl font-bold">▼</button>
+      <button id="padRight" type="button" class="touch-pad-btn w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-bold">▶</button>
+    </div>
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="padMine" type="button" class="touch-pad-btn w-14 h-14 rounded-2xl flex flex-col items-center justify-center border-sky-400/50">
+        <span class="text-xl leading-none">⛏️</span>
+        <span class="text-[9px] font-bold text-sky-300 mt-0.5">MINERAR</span>
+      </button>
+      <button id="padSword" type="button" class="touch-pad-btn w-14 h-14 rounded-2xl flex flex-col items-center justify-center border-rose-400/50">
+        <span class="text-xl leading-none">⚔️</span>
+        <span class="text-[9px] font-bold text-rose-300 mt-0.5">ESPADA</span>
+      </button>
+      <button id="padJump" type="button" class="touch-pad-btn w-16 h-16 rounded-2xl flex flex-col items-center justify-center border-amber-400/60">
+        <span class="text-2xl leading-none">⬆️</span>
+        <span class="text-[9px] font-bold text-amber-300 mt-0.5">PULAR</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Tela Inicial -->
+  <section id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/75 via-slate-900/60 to-slate-950/85">
+    <div class="glass max-w-2xl w-full rounded-3xl p-6 sm:p-9 text-center border-amber-400/30">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-wider mb-4 float-badge">
+        <span>⛏️</span> 5 Mundos • 20 Fases <span>⚔️</span>
+      </div>
+      <h1 class="font-display text-4xl sm:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-orange-400 mb-3">
+        SUPER MINER WORLD
+      </h1>
+      <p class="text-slate-300 text-sm sm:text-base max-w-xl mx-auto mb-6">
+        Minere <strong class="text-amber-300">Carvão</strong> e <strong class="text-sky-300">Ferro</strong> com sua picareta, enfrente morcegos e zumbis com sua espada, atravesse rios e plataformas e derrote o <strong class="text-purple-300">Chefão Zumbi</strong>!
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left mb-7">
+        <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700/80">
+          <div class="text-sm font-extrabold text-sky-300 mb-1">⛏️ Picareta (Z / J)</div>
+          <p class="text-xs text-slate-300">Extrai Carvão e Ferro em todos os mundos.</p>
+        </div>
+        <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700/80">
+          <div class="text-sm font-extrabold text-rose-300 mb-1">⚔️ Espada (X / K)</div>
+          <p class="text-xs text-slate-300">Derrota Morcegos, Zumbis e o Chefão Zumbi.</p>
+        </div>
+        <div class="bg-slate-800/80 p-3.5 rounded-2xl border border-slate-700/80">
+          <div class="text-sm font-extrabold text-amber-300 mb-1">🍖 Fome (Normal/Hard)</div>
+          <p class="text-xs text-slate-300">Coma alimentos nas plataformas flutuantes para não perder vida.</p>
+        </div>
+      </div>
+
+      <button id="btnStartAdventure" type="button" class="btn-anim w-full sm:w-auto px-9 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 text-slate-950 font-display font-bold text-xl shadow-lg shadow-amber-500/30 cursor-pointer">
+        ▶ INICIAR AVENTURA
+      </button>
+    </div>
+  </section>
+
+  <!-- Modal de Vitória ou Derrota -->
+  <section id="resultOverlay" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass max-w-md w-full rounded-3xl p-6 sm:p-8 text-center border-amber-400/30">
+      <div id="resIcon" class="text-5xl mb-3">🔥</div>
+      <h2 id="resTitle" class="font-display text-3xl font-bold text-amber-300 mb-2">Fase Concluída!</h2>
+      <p id="resDesc" class="text-slate-300 text-sm mb-5">Você alcançou a fogueira!</p>
+
+      <div class="bg-slate-900/80 rounded-2xl p-4 mb-6 border border-slate-700/80 flex justify-around">
+        <div>
+          <div class="text-xs text-slate-400 font-bold">CARVÃO</div>
+          <div id="resCoal" class="text-xl font-extrabold text-amber-300">0</div>
+        </div>
+        <div class="w-px bg-slate-700"></div>
+        <div>
+          <div class="text-xs text-slate-400 font-bold">FERRO</div>
+          <div id="resIron" class="text-xl font-extrabold text-sky-300">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="btnRetry" type="button" class="btn-anim px-5 py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm cursor-pointer">
+          ↻ Jogar Novamente
+        </button>
+        <button id="btnNextMap" type="button" class="btn-anim px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-display font-bold text-base cursor-pointer">
+          🗺️ Ir para o Mapa
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ========================================================================
+      // 1. SISTEMA DE SOM (WEB AUDIO API SEGURO COM TRY/CATCH)
+      // ========================================================================
+      class AudioEngine {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.musicTimer = null;
+          this.step = 0;
+        }
+
+        ensureContext() {
+          if (this.muted) return null;
+          try {
+            if (!this.ctx) {
+              const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+              if (!AudioContextClass) return null;
+              this.ctx = new AudioContextClass();
+            }
+            if (this.ctx.state === 'suspended') {
+              const p = this.ctx.resume();
+              if (p && typeof p.catch === 'function') p.catch(function () {});
+            }
+            return this.ctx;
+          } catch (_e) {
+            return null;
+          }
+        }
+
+        setMuted(muteState) {
+          this.muted = Boolean(muteState);
+          if (this.muted) this.stopMusic();
+        }
+
+        tone(freq, waveType, duration, volume, slideTo, delaySec) {
+          if (this.muted) return;
+          try {
+            const ctx = this.ensureContext();
+            if (!ctx || ctx.state !== 'running') return;
+            const startAt = ctx.currentTime + (delaySec || 0);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = waveType || 'sine';
+            osc.frequency.setValueAtTime(freq, startAt);
+            if (slideTo && slideTo > 0) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(25, slideTo), startAt + duration);
+            }
+            gain.gain.setValueAtTime(volume || 0.12, startAt);
+            gain.gain.exponentialRampToValueAtTime(0.001, startAt + duration);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(startAt);
+            osc.stop(startAt + duration);
+          } catch (_e) {}
+        }
+
+        jump(doubleJump) {
+          this.tone(doubleJump ? 380 : 250, 'square', 0.14, 0.09, doubleJump ? 720 : 540);
+        }
+
+        mineHit(mined) {
+          this.tone(920, 'triangle', 0.08, 0.14, 420);
+          if (mined) {
+            this.tone(560, 'square', 0.1, 0.12, 860, 0.04);
+            this.tone(980, 'sine', 0.14, 0.13, 1280, 0.09);
+          }
+        }
+
+        swordSwing() {
+          this.tone(450, 'sawtooth', 0.1, 0.1, 150);
+        }
+
+        enemyHit(defeated) {
+          this.tone(200, 'sawtooth', 0.13, 0.14, 75);
+          if (defeated) {
+            this.tone(340, 'square', 0.11, 0.11, 580, 0.05);
+          }
+        }
+
+        eatFood() {
+          this.tone(390, 'sine', 0.08, 0.13, 560);
+          this.tone(560, 'sine', 0.11, 0.13, 780, 0.07);
+        }
+
+        playerHurt() {
+          this.tone(220, 'sawtooth', 0.22, 0.16, 70);
+        }
+
+        splash() {
+          this.tone(290, 'sine', 0.16, 0.1, 130);
+        }
+
+        mapClick() {
+          this.tone(520, 'sine', 0.07, 0.09, 680);
+        }
+
+        winStage() {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          for (let i = 0; i < notes.length; i++) {
+            this.tone(notes[i], 'triangle', 0.2, 0.13, null, i * 0.1);
+          }
+        }
+
+        loseStage() {
+          const notes = [392, 349.23, 311.13, 261.63];
+          for (let i = 0; i < notes.length; i++) {
+            this.tone(notes[i], 'sawtooth', 0.24, 0.12, null, i * 0.14);
+          }
+        }
+
+        startMusic(worldIdx) {
+          this.stopMusic();
+          try {
+            const worldChords = [
+              [261.63, 293.66, 329.63, 392.00, 440.00, 392.00, 329.63, 293.66],
+              [220.00, 261.63, 293.66, 329.63, 392.00, 329.63, 293.66, 246.94],
+              [196.00, 233.08, 261.63, 293.66, 349.23, 293.66, 233.08, 196.00],
+              [329.63, 392.00, 493.88, 587.33, 493.88, 392.00, 329.63, 293.66],
+              [293.66, 369.99, 440.00, 554.37, 659.25, 554.37, 440.00, 369.99]
+            ];
+            const seq = worldChords[Math.abs(worldIdx || 0) % worldChords.length];
+            this.step = 0;
+            this.musicTimer = setInterval(() => {
+              if (this.muted) return;
+              const n = seq[this.step % seq.length];
+              this.tone(n, 'sine', 0.24, 0.024);
+              if (this.step % 4 === 0) {
+                this.tone(n * 0.5, 'triangle', 0.3, 0.026);
+              }
+              this.step++;
+            }, 390);
+          } catch (_e) {}
+        }
+
+        stopMusic() {
+          if (this.musicTimer) {
+            clearInterval(this.musicTimer);
+            this.musicTimer = null;
+          }
+        }
+      }
+
+      const audio = new AudioEngine();
+
+      // ========================================================================
+      // 2. DADOS DOS 5 MUNDOS E 4 FASES CADA
+      // ========================================================================
+      const WORLDS = [
+        {
+          id: 0,
+          name: 'Mundo 1: Floresta das Cavernas',
+          title: 'Floresta das Cavernas',
+          skyTop: '#172554',
+          skyBottom: '#4ade80',
+          farHill: '#14532d',
+          nearHill: '#15803d',
+          topSoil: '#22c55e',
+          deepSoil: '#5c4033',
+          trim: '#86efac',
+          mapCenter: { x: 0.18, y: 0.66 },
+          bossName: 'CHEFÃO ZUMBI DA FLORESTA',
+          stages: [
+            { kind: 'peaceful', label: 'Fase 1 - Pacífica', hint: 'Apenas mineração de Carvão e Ferro. Sem inimigos!' },
+            { kind: 'easy', label: 'Fase 2 - Fácil', hint: 'Morcegos e Zumbis até a fogueira.' },
+            { kind: 'normal', label: 'Fase 3 - Normal', hint: 'Água, plataformas atravessáveis e fome ativa com comida flutuante.' },
+            { kind: 'hard', label: 'Fase 4 - Hard', hint: 'Inimigos, fome ativa e o Chefão Zumbi!' }
+          ]
+        },
+        {
+          id: 1,
+          name: 'Mundo 2: Desfiladeiro de Pedra',
+          title: 'Desfiladeiro de Pedra',
+          skyTop: '#0f172a',
+          skyBottom: '#38bdf8',
+          farHill: '#1e293b',
+          nearHill: '#334155',
+          topSoil: '#94a3b8',
+          deepSoil: '#334155',
+          trim: '#bae6fd',
+          mapCenter: { x: 0.36, y: 0.42 },
+          bossName: 'CHEFÃO ZUMBI DE PEDRA',
+          stages: [
+            { kind: 'peaceful', label: 'Fase 1 - Pacífica', hint: 'Minere Carvão e Ferro nas encostas rochosas.' },
+            { kind: 'easy', label: 'Fase 2 - Fácil', hint: 'Morcegos e Zumbis protegem o caminho até a fogueira.' },
+            { kind: 'normal', label: 'Fase 3 - Normal', hint: 'Rios, plataformas atravessáveis e fome ativa.' },
+            { kind: 'hard', label: 'Fase 4 - Hard', hint: 'Enfrente o Chefão Zumbi de Pedra!' }
+          ]
+        },
+        {
+          id: 2,
+          name: 'Mundo 3: Abismo Vulcânico',
+          title: 'Abismo Vulcânico',
+          skyTop: '#2a0707',
+          skyBottom: '#ea580c',
+          farHill: '#450a0a',
+          nearHill: '#7c2d12',
+          topSoil: '#f97316',
+          deepSoil: '#292524',
+          trim: '#fdba74',
+          mapCenter: { x: 0.54, y: 0.66 },
+          bossName: 'REI ZUMBI DO ABISMO',
+          stages: [
+            { kind: 'peaceful', label: 'Fase 1 - Pacífica', hint: 'Veios de Carvão e Ferro em solo vulcânico.' },
+            { kind: 'easy', label: 'Fase 2 - Fácil', hint: 'Morcegos e Zumbis até a fogueira.' },
+            { kind: 'normal', label: 'Fase 3 - Normal', hint: 'Águas, plataformas atravessáveis e fome ativa.' },
+            { kind: 'hard', label: 'Fase 4 - Hard', hint: 'Derrote o Rei Zumbi do Abismo!' }
+          ]
+        },
+        {
+          id: 3,
+          name: 'Mundo 4: Picos Congelados',
+          title: 'Picos Congelados',
+          skyTop: '#082f49',
+          skyBottom: '#67e8f9',
+          farHill: '#164e63',
+          nearHill: '#0e7490',
+          topSoil: '#a5f3fc',
+          deepSoil: '#1e3a5f',
+          trim: '#cffafe',
+          mapCenter: { x: 0.72, y: 0.42 },
+          bossName: 'CHEFÃO ZUMBI CONGELADO',
+          stages: [
+            { kind: 'peaceful', label: 'Fase 1 - Pacífica', hint: 'Mineração pacífica nos picos gelados.' },
+            { kind: 'easy', label: 'Fase 2 - Fácil', hint: 'Morcegos e Zumbis até a fogueira.' },
+            { kind: 'normal', label: 'Fase 3 - Normal', hint: 'Águas geladas, plataformas atravessáveis e fome ativa.' },
+            { kind: 'hard', label: 'Fase 4 - Hard', hint: 'Enfrente o Chefão Zumbi Congelado!' }
+          ]
+        },
+        {
+          id: 4,
+          name: 'Mundo 5: Núcleo de Cristal',
+          title: 'Núcleo de Cristal',
+          skyTop: '#2e1065',
+          skyBottom: '#e879f9',
+          farHill: '#4c1d95',
+          nearHill: '#701a75',
+          topSoil: '#f0abfc',
+          deepSoil: '#3b0764',
+          trim: '#fae8ff',
+          mapCenter: { x: 0.88, y: 0.64 },
+          bossName: 'IMPERADOR ZUMBI DE CRISTAL',
+          stages: [
+            { kind: 'peaceful', label: 'Fase 1 - Pacífica', hint: 'Extraia Carvão e Ferro no Núcleo de Cristal.' },
+            { kind: 'easy', label: 'Fase 2 - Fácil', hint: 'Morcegos e Zumbis até a fogueira.' },
+            { kind: 'normal', label: 'Fase 3 - Normal', hint: 'Águas, plataformas atravessáveis e fome ativa.' },
+            { kind: 'hard', label: 'Fase 4 - Hard', hint: 'Batalha final contra o Imperador Zumbi de Cristal!' }
+          ]
+        }
+      ];
+
+      const MAP_NODES = [];
+      (function initMapNodes() {
+        const offsets = [
+          { dx: -0.055, dy: 0.05 },
+          { dx: -0.02, dy: -0.05 },
+          { dx: 0.02, dy: 0.05 },
+          { dx: 0.055, dy: -0.05 }
+        ];
+        for (let wIdx = 0; wIdx < WORLDS.length; wIdx++) {
+          const w = WORLDS[wIdx];
+          for (let sIdx = 0; sIdx < w.stages.length; sIdx++) {
+            const off = offsets[sIdx];
+            MAP_NODES.push({
+              index: wIdx * 4 + sIdx,
+              worldIdx: wIdx,
+              stageIdx: sIdx,
+              rx: Math.max(0.07, Math.min(0.93, w.mapCenter.x + off.dx)),
+              ry: Math.max(0.26, Math.min(0.84, w.mapCenter.y + off.dy)),
+              world: w,
+              stage: w.stages[sIdx]
+            });
+          }
+        }
+      })();
+
+      // ========================================================================
+      // 3. REFERÊNCIAS DO DOM E ESTADO DO JOGO
+      // ========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas ? canvas.getContext('2d') : null;
+
+      let viewW = window.innerWidth || 1024;
+      let viewH = window.innerHeight || 768;
+
+      function syncCanvasSize() {
+        if (!canvas) return;
+        viewW = Math.max(320, window.innerWidth || 1024);
+        viewH = Math.max(240, window.innerHeight || 768);
+        canvas.width = viewW;
+        canvas.height = viewH;
+      }
+      syncCanvasSize();
+      window.addEventListener('resize', syncCanvasSize);
+
+      const state = {
+        mode: 'START', // 'START' | 'MAP' | 'PLAYING' | 'RESULT'
+        worldIdx: 0,
+        stageIdx: 0,
+        unlockedCount: 1,
+        clearedSet: new Set(),
+        coal: 0,
+        iron: 0,
+        camX: 0,
+        camY: 0,
+        shakeTime: 0,
+        shakeMag: 0,
+        clock: 0
+      };
+
+      const input = {
+        left: false,
+        right: false,
+        up: false,
+        down: false,
+        jumpJustPressed: false,
+        mineJustPressed: false,
+        swordJustPressed: false
+      };
+
+      function setOverlayState(mode) {
+        state.mode = mode;
+        const startEl = document.getElementById('startOverlay');
+        const resEl = document.getElementById('resultOverlay');
+        const hudEl = document.getElementById('hud');
+        const hintEl = document.getElementById('desktopHint');
+        const padEl = document.getElementById('touchPad');
+
+        if (startEl) startEl.classList.toggle('hidden', mode !== 'START');
+        if (resEl) resEl.classList.toggle('hidden', mode !== 'RESULT');
+        if (hudEl) hudEl.classList.toggle('hidden', mode !== 'PLAYING' && mode !== 'RESULT');
+        if (hintEl) hintEl.classList.toggle('hidden', mode !== 'PLAYING');
+        if (padEl) padEl.classList.toggle('hidden', mode !== 'PLAYING');
+      }
+
+      // ========================================================================
+      // 4. CONSTRUÇÃO DE FASE E ENTIDADES
+      // ========================================================================
+      let currentStage = null;
+      let miner = null;
+
+      function makeMiner(x, y) {
+        return {
+          x: x,
+          y: y,
+          w: 34,
+          h: 48,
+          vx: 0,
+          vy: 0,
+          facing: 1,
+          onGround: false,
+          inWater: false,
+          jumpsLeft: 2,
+          dropTimer: 0,
+          hp: 100,
+          maxHp: 100,
+          hunger: 100,
+          maxHunger: 100,
+          starveAccum: 0,
+          invuln: 0,
+          tool: 'pickaxe',
+          swingTimer: 0,
+          swingDuration: 0.24,
+          swingHitApplied: false,
+          walkCycle: 0
+        };
+      }
+
+      function buildStage(wIdx, sIdx) {
+        const world = WORLDS[wIdx];
+        const stage = world.stages[sIdx];
+        const scale = 1 + wIdx * 0.22;
+        const groundY = 530;
+        const stageWidth = 3300 + wIdx * 350 + (stage.kind === 'hard' ? 350 : 0);
+
+        const solids = [];
+        const oneWays = [];
+        const waters = [];
+        const ores = [];
+        const foods = [];
+        const enemies = [];
+        let boss = null;
+        let campfire = null;
+
+        const hasWater = stage.kind === 'normal';
+        const hasFloatingFood = stage.kind === 'normal' || stage.kind === 'hard';
+        const hasEnemies = stage.kind === 'easy' || stage.kind === 'normal' || stage.kind === 'hard';
+        const isBossStage = stage.kind === 'hard';
+
+        const riverX = hasWater ? [820, 1780, 2580] : [];
+        let xCursor = 0;
+        while (xCursor < stageWidth) {
+          const nearRiver = riverX.some(function (rx) {
+            return Math.abs(xCursor - rx) < 120;
+          });
+          if (nearRiver) {
+            const rw = 230;
+            solids.push({ x: xCursor, y: groundY + 95, w: rw, h: 190, kind: 'stone' });
+            waters.push({ x: xCursor, y: groundY + 14, w: rw, h: 84 });
+            oneWays.push({ x: xCursor + 40, y: groundY - 56, w: 150, h: 16 });
+            xCursor += rw;
+          } else {
+            solids.push({ x: xCursor, y: groundY, w: 340, h: 270, kind: 'ground' });
+            xCursor += 340;
+          }
+        }
+
+        // Paredes laterais
+        solids.push({ x: -36, y: -400, w: 36, h: 1200, kind: 'wall' });
+        solids.push({ x: stageWidth, y: -400, w: 36, h: 1200, kind: 'wall' });
+
+        // Plataformas sólidas elevadas + veios de Carvão e Ferro
+        const ledgeCount = 7 + wIdx;
+        for (let i = 0; i < ledgeCount; i++) {
+          const lx = 340 + i * ((stageWidth - 820) / ledgeCount);
+          const ly = groundY - 115 - (i % 3) * 60;
+          const lw = 155;
+          solids.push({ x: lx, y: ly, w: lw, h: 26, kind: 'stone' });
+
+          const oreKind = i % 2 === 0 ? 'coal' : 'iron';
+          ores.push({
+            x: lx + lw / 2 - 20,
+            y: ly - 40,
+            w: 40,
+            h: 40,
+            kind: oreKind,
+            hp: oreKind === 'coal' ? 2 : 3,
+            flash: 0
+          });
+        }
+
+        // Veios no solo (mais abundantes na fase Pacífica)
+        const floorOreCount = stage.kind === 'peaceful' ? 12 : 7;
+        for (let i = 0; i < floorOreCount; i++) {
+          const ox = 250 + i * ((stageWidth - 650) / floorOreCount);
+          const overRiver = waters.some(function (wt) {
+            return ox > wt.x - 35 && ox < wt.x + wt.w + 20;
+          });
+          if (!overRiver) {
+            const oreKind = i % 3 === 0 ? 'iron' : 'coal';
+            ores.push({
+              x: ox,
+              y: groundY - 40,
+              w: 40,
+              h: 40,
+              kind: oreKind,
+              hp: oreKind === 'coal' ? 2 : 3,
+              flash: 0
+            });
+          }
+        }
+
+        // Plataformas flutuantes atravessáveis com comida (Normal e Hard)
+        if (hasFloatingFood) {
+          const foodTypes = [
+            { emoji: '🍎', hungerGain: 34, hpGain: 12 },
+            { emoji: '🍞', hungerGain: 45, hpGain: 15 },
+            { emoji: '🍖', hungerGain: 58, hpGain: 22 }
+          ];
+          const floatCount = isBossStage ? 8 : 7;
+          for (let i = 0; i < floatCount; i++) {
+            const fx = 260 + i * ((stageWidth - 620) / floatCount);
+            const fy = groundY - 98 - (i % 2) * 52;
+            const fw = 144;
+            oneWays.push({ x: fx, y: fy, w: fw, h: 16 });
+            const ft = foodTypes[i % foodTypes.length];
+            foods.push({
+              x: fx + fw / 2 - 16,
+              y: fy - 34,
+              w: 32,
+              h: 32,
+              emoji: ft.emoji,
+              hungerGain: ft.hungerGain,
+              hpGain: ft.hpGain,
+              phase: i * 1.15,
+              taken: false
+            });
+          }
+        }
+
+        // Morcegos e Zumbis (Fácil, Normal e Hard)
+        if (hasEnemies) {
+          const zCount = (stage.kind === 'easy' ? 4 : 5) + Math.floor(wIdx / 2);
+          const bCount = (stage.kind === 'easy' ? 4 : 5) + Math.floor(wIdx / 2);
+
+          for (let i = 0; i < zCount; i++) {
+            const zx = 540 + i * ((stageWidth - 1150) / zCount);
+            const inWater = waters.some(function (wt) {
+              return zx > wt.x - 40 && zx < wt.x + wt.w + 40;
+            });
+            if (!inWater) {
+              enemies.push({
+                kind: 'zombie',
+                x: zx,
+                y: groundY - 46,
+                w: 34,
+                h: 46,
+                vx: (i % 2 === 0 ? 1 : -1) * 55 * scale,
+                hp: Math.round(36 * scale),
+                minX: zx - 125,
+                maxX: zx + 125,
+                facing: 1,
+                flash: 0,
+                anim: i * 0.9
+              });
+            }
+          }
+
+          for (let i = 0; i < bCount; i++) {
+            const bx = 480 + i * ((stageWidth - 1050) / bCount);
+            const by = groundY - 155 - (i % 3) * 42;
+            enemies.push({
+              kind: 'bat',
+              x: bx,
+              y: by,
+              baseY: by,
+              w: 36,
+              h: 26,
+              vx: (i % 2 === 0 ? 1 : -1) * 85 * scale,
+              hp: Math.round(24 * scale),
+              minX: bx - 150,
+              maxX: bx + 150,
+              facing: 1,
+              flash: 0,
+              anim: i * 1.3
+            });
+          }
+        }
+
+        // Chefão Zumbi na Fase 4 (Hard) ou Fogueira nas fases 1-3
+        if (isBossStage) {
+          const maxBossHp = Math.round(240 * scale);
+          boss = {
+            name: world.bossName,
+            x: stageWidth - 360,
+            y: groundY - 88,
+            w: 66,
+            h: 88,
+            vx: -85,
+            vy: 0,
+            hp: maxBossHp,
+            maxHp: maxBossHp,
+            facing: -1,
+            onGround: true,
+            attackCooldown: 2.2,
+            flash: 0,
+            hitCooldown: 0,
+            anim: 0,
+            defeated: false
+          };
+        } else {
+          campfire = {
+            x: stageWidth - 190,
+            y: groundY - 46,
+            w: 48,
+            h: 46
+          };
+        }
+
+        return {
+          worldIdx: wIdx,
+          stageIdx: sIdx,
+          world: world,
+          stage: stage,
+          width: stageWidth,
+          groundY: groundY,
+          solids: solids,
+          oneWays: oneWays,
+          waters: waters,
+          ores: ores,
+          foods: foods,
+          enemies: enemies,
+          boss: boss,
+          campfire: campfire,
+          particles: [],
+          texts: [],
+          hungerDrains: stage.kind === 'normal' || stage.kind === 'hard'
+        };
+      }
+
+      // ========================================================================
+      // 5. NAVEGAÇÃO ENTRE TELAS E HUD
+      // ========================================================================
+      function refreshHud() {
+        if (!miner) return;
+        const hpPct = Math.max(0, Math.min(100, (miner.hp / miner.maxHp) * 100));
+        const hungerPct = Math.max(0, Math.min(100, (miner.hunger / miner.maxHunger) * 100));
+
+        const hpText = document.getElementById('hudHpText');
+        const hpBar = document.getElementById('hudHpBar');
+        const hungerBar = document.getElementById('hudHungerBar');
+        const coalEl = document.getElementById('hudCoal');
+        const ironEl = document.getElementById('hudIron');
+
+        if (hpText) hpText.textContent = Math.ceil(miner.hp) + '/' + miner.maxHp;
+        if (hpBar) hpBar.style.width = hpPct + '%';
+        if (hungerBar) hungerBar.style.width = hungerPct + '%';
+        if (coalEl) coalEl.textContent = String(state.coal);
+        if (ironEl) ironEl.textContent = String(state.iron);
+
+        const bossWrap = document.getElementById('bossBarContainer');
+        if (currentStage && currentStage.boss && bossWrap) {
+          bossWrap.classList.remove('hidden');
+          const b = currentStage.boss;
+          const bPct = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100));
+          const bName = document.getElementById('bossNameText');
+          const bText = document.getElementById('bossHpText');
+          const bFill = document.getElementById('bossHpFill');
+          if (bName) bName.textContent = b.name;
+          if (bText) bText.textContent = Math.max(0, Math.ceil(b.hp)) + ' / ' + b.maxHp;
+          if (bFill) bFill.style.width = bPct + '%';
+        } else if (bossWrap) {
+          bossWrap.classList.add('hidden');
+        }
+      }
+
+      function openWorldMap() {
+        try {
+          audio.stopMusic();
+          const bossWrap = document.getElementById('bossBarContainer');
+          if (bossWrap) bossWrap.classList.add('hidden');
+          setOverlayState('MAP');
+        } catch (_e) {
+          state.mode = 'MAP';
+        }
+      }
+
+      function launchStage(wIdx, sIdx) {
+        try {
+          state.worldIdx = Math.max(0, Math.min(WORLDS.length - 1, wIdx));
+          state.stageIdx = Math.max(0, Math.min(3, sIdx));
+          currentStage = buildStage(state.worldIdx, state.stageIdx);
+          miner = makeMiner(90, currentStage.groundY - 60);
+          state.camX = 0;
+          state.camY = 0;
+          state.shakeTime = 0;
+
+          const wLabel = document.getElementById('hudWorldLabel');
+          const sLabel = document.getElementById('hudStageLabel');
+          const hTag = document.getElementById('hudHungerTag');
+          if (wLabel) wLabel.textContent = currentStage.world.name;
+          if (sLabel) sLabel.textContent = currentStage.stage.label;
+          if (hTag) {
+            if (currentStage.hungerDrains) {
+              hTag.textContent = 'ATIVA';
+              hTag.className = 'text-[10px] px-1.5 py-0.2 rounded bg-amber-500/25 text-amber-300 border border-amber-400/40';
+            } else {
+              hTag.textContent = 'ESTÁVEL';
+              hTag.className = 'text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+            }
+          }
+
+          refreshHud();
+          setOverlayState('PLAYING');
+          audio.ensureContext();
+          audio.startMusic(state.worldIdx);
+        } catch (_e) {
+          setOverlayState('MAP');
+        }
+      }
+
+      function concludeStage(victory) {
+        if (state.mode === 'RESULT') return;
+        audio.stopMusic();
+
+        const linearIdx = state.worldIdx * 4 + state.stageIdx;
+        if (victory) {
+          audio.winStage();
+          state.clearedSet.add(linearIdx);
+          if (linearIdx + 1 >= state.unlockedCount && linearIdx + 1 < MAP_NODES.length) {
+            state.unlockedCount = linearIdx + 2;
+          }
+        } else {
+          audio.loseStage();
+        }
+
+        const iconEl = document.getElementById('resIcon');
+        const titleEl = document.getElementById('resTitle');
+        const descEl = document.getElementById('resDesc');
+        const coalRes = document.getElementById('resCoal');
+        const ironRes = document.getElementById('resIron');
+
+        if (coalRes) coalRes.textContent = String(state.coal);
+        if (ironRes) ironRes.textContent = String(state.iron);
+
+        if (victory) {
+          const isBoss = currentStage && currentStage.stage.kind === 'hard';
+          if (iconEl) iconEl.textContent = isBoss ? '👑' : '🔥';
+          if (titleEl) {
+            titleEl.textContent = isBoss ? 'Chefão Derrotado!' : 'Fase Concluída!';
+            titleEl.className = 'font-display text-3xl font-bold text-amber-300 mb-2';
+          }
+          if (descEl) {
+            descEl.textContent = isBoss
+              ? 'Você derrotou o Chefão Zumbi e avançou na aventura!'
+              : 'Você chegou à fogueira em segurança!';
+          }
+        } else {
+          if (iconEl) iconEl.textContent = '💀';
+          if (titleEl) {
+            titleEl.textContent = 'Você Caiu!';
+            titleEl.className = 'font-display text-3xl font-bold text-rose-400 mb-2';
+          }
+          if (descEl) {
+            descEl.textContent = miner && miner.hunger <= 0
+              ? 'Sua fome zerou! Pegue comidas nas plataformas flutuantes.'
+              : 'Use sua espada contra inimigos e cuide da sua barra de vida.';
+          }
+        }
+
+        setOverlayState('RESULT');
+      }
+
+      // ========================================================================
+      // 6. EVENTOS DE INTERFACE, TECLADO E TOUCH
+      // ========================================================================
+      const startBtn = document.getElementById('btnStartAdventure');
+      if (startBtn) {
+        startBtn.addEventListener('click', function () {
+          audio.ensureContext();
+          audio.mapClick();
+          openWorldMap();
+        });
+      }
+
+      const mapBtn = document.getElementById('btnOpenMap');
+      if (mapBtn) {
+        mapBtn.addEventListener('click', function () {
+          audio.mapClick();
+          openWorldMap();
+        });
+      }
+
+      const soundBtn = document.getElementById('btnSoundToggle');
+      if (soundBtn) {
+        soundBtn.addEventListener('click', function () {
+          const nextMute = !audio.muted;
+          audio.setMuted(nextMute);
+          soundBtn.textContent = nextMute ? '🔇' : '🔊';
+          if (!nextMute && state.mode === 'PLAYING') {
+            audio.ensureContext();
+            audio.startMusic(state.worldIdx);
+          }
+        });
+      }
+
+      const retryBtn = document.getElementById('btnRetry');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', function () {
+          launchStage(state.worldIdx, state.stageIdx);
+        });
+      }
+
+      const nextMapBtn = document.getElementById('btnNextMap');
+      if (nextMapBtn) {
+        nextMapBtn.addEventListener('click', function () {
+          const curLinear = state.worldIdx * 4 + state.stageIdx;
+          if (state.clearedSet.has(curLinear) && curLinear + 1 < state.unlockedCount) {
+            const nextIdx = curLinear + 1;
+            state.worldIdx = Math.floor(nextIdx / 4);
+            state.stageIdx = nextIdx % 4;
+          }
+          openWorldMap();
+        });
+      }
+
+      window.addEventListener('keydown', function (e) {
+        const key = e.key.toLowerCase();
+        if (key === 'arrowleft' || key === 'a') input.left = true;
+        if (key === 'arrowright' || key === 'd') input.right = true;
+        if (key === 'arrowdown' || key === 's') input.down = true;
+        if (key === 'arrowup' || key === 'w' || key === ' ') {
+          if (!input.up) input.jumpJustPressed = true;
+          input.up = true;
+        }
+        if (key === 'z' || key === 'j') {
+          if (!input.mineJustPressed) input.mineJustPressed = true;
+        }
+        if (key === 'x' || key === 'k') {
+          if (!input.swordJustPressed) input.swordJustPressed = true;
+        }
+
+        if (state.mode === 'MAP') {
+          const cur = state.worldIdx * 4 + state.stageIdx;
+          if ((key === 'arrowright' || key === 'd') && cur + 1 < state.unlockedCount) {
+            const n = cur + 1;
+            state.worldIdx = Math.floor(n / 4);
+            state.stageIdx = n % 4;
+            audio.mapClick();
+          } else if ((key === 'arrowleft' || key === 'a') && cur - 1 >= 0) {
+            const p = cur - 1;
+            state.worldIdx = Math.floor(p / 4);
+            state.stageIdx = p % 4;
+            audio.mapClick();
+          } else if (key === 'enter' || key === ' ') {
+            launchStage(state.worldIdx, state.stageIdx);
+          }
+        }
+      });
+
+      window.addEventListener('keyup', function (e) {
+        const key = e.key.toLowerCase();
+        if (key === 'arrowleft' || key === 'a') input.left = false;
+        if (key === 'arrowright' || key === 'd') input.right = false;
+        if (key === 'arrowdown' || key === 's') input.down = false;
+        if (key === 'arrowup' || key === 'w' || key === ' ') input.up = false;
+      });
+
+      function bindPad(id, onPress, onRelease) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const downFn = function (e) {
+          e.preventDefault();
+          el.classList.add('active');
+          onPress();
+        };
+        const upFn = function (e) {
+          e.preventDefault();
+          el.classList.remove('active');
+          if (onRelease) onRelease();
+        };
+        el.addEventListener('touchstart', downFn, { passive: false });
+        el.addEventListener('touchend', upFn, { passive: false });
+        el.addEventListener('mousedown', downFn);
+        el.addEventListener('mouseup', upFn);
+        el.addEventListener('mouseleave', upFn);
+      }
+
+      bindPad('padLeft', function () { input.left = true; }, function () { input.left = false; });
+      bindPad('padRight', function () { input.right = true; }, function () { input.right = false; });
+      bindPad('padDown', function () { input.down = true; }, function () { input.down = false; });
+      bindPad('padJump', function () { input.jumpJustPressed = true; input.up = true; }, function () { input.up = false; });
+      bindPad('padMine', function () { input.mineJustPressed = true; });
+      bindPad('padSword', function () { input.swordJustPressed = true; });
+
+      if (canvas) {
+        canvas.addEventListener('click', function (e) {
+          if (state.mode !== 'MAP') return;
+          const rect = canvas.getBoundingClientRect();
+          const px = e.clientX - rect.left;
+          const py = e.clientY - rect.top;
+
+          for (let i = 0; i < MAP_NODES.length; i++) {
+            const node = MAP_NODES[i];
+            const nx = node.rx * viewW;
+            const ny = node.ry * viewH;
+            if (Math.hypot(px - nx, py - ny) <= 32) {
+              if (node.index < state.unlockedCount) {
+                const selectedLinear = state.worldIdx * 4 + state.stageIdx;
+                if (selectedLinear === node.index) {
+                  launchStage(node.worldIdx, node.stageIdx);
+                } else {
+                  state.worldIdx = node.worldIdx;
+                  state.stageIdx = node.stageIdx;
+                  audio.mapClick();
+                }
+              }
+              break;
+            }
+          }
+        });
+      }
+
+      // ========================================================================
+      // 7. FÍSICA, COMBATE, MINERAÇÃO E FOME
+      // ========================================================================
+      function overlaps(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function addBurst(x, y, color, count, speed) {
+        if (!currentStage) return;
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.35 + Math.random() * 0.65) * speed;
+          currentStage.particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 50,
+            r: 3 + Math.random() * 3.5,
+            color: color,
+            life: 0.45 + Math.random() * 0.3,
+            maxLife: 0.75
+          });
+        }
+      }
+
+      function addPopup(x, y, text, color) {
+        if (!currentStage) return;
+        currentStage.texts.push({
+          x: x,
+          y: y,
+          text: text,
+          color: color,
+          vy: -52,
+          life: 1.0
+        });
+      }
+
+      function damageMiner(amount, dir) {
+        if (!miner || miner.invuln > 0 || state.mode !== 'PLAYING') return;
+        miner.hp = Math.max(0, miner.hp - amount);
+        miner.invuln = 1.0;
+        miner.vy = -260;
+        miner.vx = (dir || 0) * 230;
+        state.shakeTime = 0.18;
+        state.shakeMag = 6;
+        audio.playerHurt();
+        addBurst(miner.x + miner.w / 2, miner.y + miner.h / 2, '#f43f5e', 12, 190);
+        addPopup(miner.x + miner.w / 2, miner.y - 10, '-' + amount + ' HP', '#fb7185');
+        refreshHud();
+        if (miner.hp <= 0) {
+          concludeStage(false);
+        }
+      }
+
+      function getToolBox() {
+        const reach = miner.tool === 'sword' ? 54 : 44;
+        return {
+          x: miner.facing === 1 ? miner.x + miner.w - 4 : miner.x - reach + 4,
+          y: miner.y + 4,
+          w: reach,
+          h: miner.h - 6
+        };
+      }
+
+      function stepGameplay(dt) {
+        if (!currentStage || !miner) return;
+
+        // Água (Fase Normal)
+        const prevWater = miner.inWater;
+        miner.inWater = currentStage.waters.some(function (wt) {
+          return overlaps(miner, wt);
+        });
+        if (miner.inWater && !prevWater) {
+          audio.splash();
+          addBurst(miner.x + miner.w / 2, miner.y + miner.h, '#38bdf8', 9, 120);
+        }
+
+        // Fome (esvazia apenas nas fases Normal e Hard)
+        if (currentStage.hungerDrains) {
+          miner.hunger = Math.max(0, miner.hunger - 2.6 * dt);
+          if (miner.hunger <= 0) {
+            miner.starveAccum += dt;
+            if (miner.starveAccum >= 1.0) {
+              miner.starveAccum = 0;
+              miner.hp = Math.max(0, miner.hp - 5);
+              addPopup(miner.x + miner.w / 2, miner.y - 12, '-5 HP (Fome!)', '#fb923c');
+              refreshHud();
+              if (miner.hp <= 0) {
+                concludeStage(false);
+                return;
+              }
+            }
+          } else {
+            miner.starveAccum = 0;
+          }
+        } else {
+          miner.hunger = miner.maxHunger;
+          miner.starveAccum = 0;
+        }
+
+        // Movimento horizontal
+        const speed = miner.inWater ? 185 : 295;
+        if (input.left) {
+          miner.vx = -speed;
+          miner.facing = -1;
+          miner.walkCycle += dt * 11;
+        } else if (input.right) {
+          miner.vx = speed;
+          miner.facing = 1;
+          miner.walkCycle += dt * 11;
+        } else {
+          miner.vx *= 0.78;
+          if (Math.abs(miner.vx) < 4) miner.vx = 0;
+        }
+
+        // Pulo e descida de plataforma atravessável
+        if (miner.dropTimer > 0) miner.dropTimer -= dt;
+        if (input.jumpJustPressed) {
+          if (input.down && miner.onGround) {
+            miner.dropTimer = 0.22;
+            miner.onGround = false;
+            miner.y += 4;
+          } else if (miner.inWater) {
+            miner.vy = -310;
+            audio.jump(false);
+          } else if (miner.onGround || miner.jumpsLeft > 0) {
+            const isDouble = !miner.onGround;
+            miner.vy = isDouble ? -490 : -545;
+            miner.onGround = false;
+            miner.jumpsLeft--;
+            audio.jump(isDouble);
+          }
+        }
+
+        // Gravidade e colisões
+        const grav = miner.inWater ? 520 : 1380;
+        miner.vy += grav * dt;
+        if (miner.inWater && miner.vy > 180) miner.vy = 180;
+
+        miner.x += miner.vx * dt;
+        for (let i = 0; i < currentStage.solids.length; i++) {
+          const s = currentStage.solids[i];
+          if (overlaps(miner, s)) {
+            if (miner.vx > 0) miner.x = s.x - miner.w;
+            else if (miner.vx < 0) miner.x = s.x + s.w;
+            miner.vx = 0;
+          }
+        }
+
+        const prevBottom = miner.y + miner.h;
+        miner.y += miner.vy * dt;
+        miner.onGround = false;
+
+        for (let i = 0; i < currentStage.solids.length; i++) {
+          const s = currentStage.solids[i];
+          if (overlaps(miner, s)) {
+            if (miner.vy > 0) {
+              miner.y = s.y - miner.h;
+              miner.vy = 0;
+              miner.onGround = true;
+              miner.jumpsLeft = 2;
+            } else if (miner.vy < 0) {
+              miner.y = s.y + s.h;
+              miner.vy = 0;
+            }
+          }
+        }
+
+        if (miner.vy >= 0 && miner.dropTimer <= 0) {
+          for (let i = 0; i < currentStage.oneWays.length; i++) {
+            const ow = currentStage.oneWays[i];
+            if (
+              miner.x + miner.w > ow.x + 4 &&
+              miner.x < ow.x + ow.w - 4 &&
+              prevBottom <= ow.y + 8 &&
+              miner.y + miner.h >= ow.y
+            ) {
+              miner.y = ow.y - miner.h;
+              miner.vy = 0;
+              miner.onGround = true;
+              miner.jumpsLeft = 2;
+            }
+          }
+        }
+
+        // Picareta (minerar Carvão e Ferro) e Espada (atacar inimigos e Chefão)
+        if (miner.invuln > 0) miner.invuln -= dt;
+
+        if (input.mineJustPressed && miner.swingTimer <= 0) {
+          miner.tool = 'pickaxe';
+          miner.swingTimer = miner.swingDuration;
+          miner.swingHitApplied = false;
+        } else if (input.swordJustPressed && miner.swingTimer <= 0) {
+          miner.tool = 'sword';
+          miner.swingTimer = miner.swingDuration;
+          miner.swingHitApplied = false;
+          audio.swordSwing();
+        }
+
+        if (miner.swingTimer > 0) {
+          miner.swingTimer -= dt;
+          if (!miner.swingHitApplied && miner.swingTimer <= miner.swingDuration * 0.65) {
+            miner.swingHitApplied = true;
+            const box = getToolBox();
+
+            if (miner.tool === 'pickaxe') {
+              let hitOre = false;
+              for (let i = currentStage.ores.length - 1; i >= 0; i--) {
+                const ore = currentStage.ores[i];
+                if (overlaps(box, ore)) {
+                  hitOre = true;
+                  ore.hp--;
+                  ore.flash = 0.14;
+                  state.shakeTime = 0.1;
+                  state.shakeMag = 3.5;
+                  addBurst(ore.x + ore.w / 2, ore.y + ore.h / 2, ore.kind === 'coal' ? '#94a3b8' : '#7dd3fc', 9, 160);
+                  if (ore.hp <= 0) {
+                    audio.mineHit(true);
+                    const amount = ore.kind === 'coal' ? 2 : 1;
+                    if (ore.kind === 'coal') {
+                      state.coal += amount;
+                      addPopup(ore.x + 20, ore.y - 8, '+' + amount + ' Carvão', '#fbbf24');
+                    } else {
+                      state.iron += amount;
+                      addPopup(ore.x + 20, ore.y - 8, '+' + amount + ' Ferro', '#7dd3fc');
+                    }
+                    currentStage.ores.splice(i, 1);
+                  } else {
+                    audio.mineHit(false);
+                  }
+                }
+              }
+              if (!hitOre) {
+                audio.tone(300, 'triangle', 0.06, 0.07, 160);
+              }
+            } else {
+              for (let i = currentStage.enemies.length - 1; i >= 0; i--) {
+                const en = currentStage.enemies[i];
+                if (overlaps(box, en)) {
+                  en.hp -= 18;
+                  en.flash = 0.15;
+                  en.vx = miner.facing * 170;
+                  state.shakeTime = 0.11;
+                  state.shakeMag = 4.5;
+                  addBurst(en.x + en.w / 2, en.y + en.h / 2, '#4ade80', 10, 175);
+                  addPopup(en.x + en.w / 2, en.y - 8, '-18', '#fde047');
+                  if (en.hp <= 0) {
+                    audio.enemyHit(true);
+                    addBurst(en.x + en.w / 2, en.y + en.h / 2, '#facc15', 16, 220);
+                    currentStage.enemies.splice(i, 1);
+                  } else {
+                    audio.enemyHit(false);
+                  }
+                }
+              }
+
+              const b = currentStage.boss;
+              if (b && !b.defeated && b.hitCooldown <= 0) {
+                const bBox = { x: b.x - 14, y: b.y - 10, w: b.w + 28, h: b.h + 16 };
+                if (overlaps(box, bBox)) {
+                  b.hp = Math.max(0, b.hp - 24);
+                  b.flash = 0.2;
+                  b.hitCooldown = 0.16;
+                  b.vx = miner.facing * 205;
+                  b.vy = -170;
+                  b.onGround = false;
+                  state.shakeTime = 0.15;
+                  state.shakeMag = 6.5;
+                  addBurst(b.x + b.w / 2, b.y + b.h / 2, '#e879f9', 15, 220);
+                  addPopup(b.x + b.w / 2, b.y - 12, '-24', '#f0abfc');
+                  refreshHud();
+                  if (b.hp <= 0) {
+                    b.defeated = true;
+                    audio.enemyHit(true);
+                    addBurst(b.x + b.w / 2, b.y + b.h / 2, '#fbbf24', 32, 300);
+                    concludeStage(true);
+                    return;
+                  } else {
+                    audio.enemyHit(false);
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Comidas nas plataformas flutuantes
+        for (let i = 0; i < currentStage.foods.length; i++) {
+          const fd = currentStage.foods[i];
+          if (!fd.taken && overlaps(miner, fd)) {
+            fd.taken = true;
+            miner.hunger = Math.min(miner.maxHunger, miner.hunger + fd.hungerGain);
+            miner.hp = Math.min(miner.maxHp, miner.hp + fd.hpGain);
+            audio.eatFood();
+            addBurst(fd.x + 16, fd.y + 16, '#4ade80', 11, 140);
+            addPopup(fd.x + 16, fd.y - 10, '+' + fd.hungerGain + ' Fome +' + fd.hpGain + ' HP', '#4ade80');
+          }
+        }
+
+        // Inimigos
+        for (let i = 0; i < currentStage.enemies.length; i++) {
+          const en = currentStage.enemies[i];
+          en.anim += dt * 7;
+          if (en.flash > 0) en.flash -= dt;
+
+          if (en.kind === 'zombie') {
+            const dist = miner.x + miner.w / 2 - (en.x + en.w / 2);
+            if (Math.abs(dist) < 240) {
+              en.vx += (dist >= 0 ? 1 : -1) * 230 * dt;
+              en.vx = Math.max(-95, Math.min(95, en.vx));
+            } else {
+              if (en.x <= en.minX) en.vx = Math.abs(en.vx) || 55;
+              if (en.x >= en.maxX) en.vx = -(Math.abs(en.vx) || 55);
+            }
+            en.facing = en.vx >= 0 ? 1 : -1;
+            en.x += en.vx * dt;
+          } else {
+            if (en.x <= en.minX) en.vx = Math.abs(en.vx);
+            if (en.x >= en.maxX) en.vx = -Math.abs(en.vx);
+            en.facing = en.vx >= 0 ? 1 : -1;
+            en.x += en.vx * dt;
+            en.y = en.baseY + Math.sin(en.anim * 1.1) * 26;
+          }
+
+          if (overlaps(miner, en)) {
+            damageMiner(en.kind === 'zombie' ? 16 : 12, miner.x < en.x ? -1 : 1);
+          }
+        }
+
+        // Chefão Zumbi
+        const b = currentStage.boss;
+        if (b && !b.defeated) {
+          b.anim += dt * 6;
+          if (b.flash > 0) b.flash -= dt;
+          if (b.hitCooldown > 0) b.hitCooldown -= dt;
+
+          const dx = miner.x + miner.w / 2 - (b.x + b.w / 2);
+          b.facing = dx >= 0 ? 1 : -1;
+          b.attackCooldown -= dt;
+
+          if (b.attackCooldown <= 0 && b.onGround) {
+            b.attackCooldown = 2.3;
+            b.vy = -430;
+            b.vx = b.facing * 235;
+            b.onGround = false;
+            audio.tone(135, 'sawtooth', 0.22, 0.14, 70);
+          } else if (b.onGround && b.hitCooldown <= 0) {
+            b.vx = b.facing * 88;
+          }
+
+          b.vy += 1200 * dt;
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+
+          if (b.y + b.h >= currentStage.groundY) {
+            b.y = currentStage.groundY - b.h;
+            b.vy = 0;
+            b.onGround = true;
+          }
+          b.x = Math.max(currentStage.width - 800, Math.min(currentStage.width - b.w - 60, b.x));
+
+          if (overlaps(miner, b)) {
+            damageMiner(22, miner.x < b.x ? -1 : 1);
+          }
+        }
+
+        // Fogueira final
+        if (currentStage.campfire && overlaps(miner, currentStage.campfire)) {
+          concludeStage(true);
+          return;
+        }
+
+        // Partículas e textos
+        for (let i = currentStage.particles.length - 1; i >= 0; i--) {
+          const p = currentStage.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 380 * dt;
+          p.life -= dt;
+          if (p.life <= 0) currentStage.particles.splice(i, 1);
+        }
+
+        for (let i = currentStage.texts.length - 1; i >= 0; i--) {
+          const t = currentStage.texts[i];
+          t.y += t.vy * dt;
+          t.life -= dt;
+          if (t.life <= 0) currentStage.texts.splice(i, 1);
+        }
+
+        if (currentStage.campfire && Math.random() < 0.35) {
+          addBurst(
+            currentStage.campfire.x + currentStage.campfire.w / 2 + (Math.random() - 0.5) * 14,
+            currentStage.campfire.y + 12,
+            Math.random() < 0.5 ? '#fb923c' : '#fde047',
+            1,
+            50
+          );
+        }
+
+        for (let i = 0; i < currentStage.ores.length; i++) {
+          if (currentStage.ores[i].flash > 0) currentStage.ores[i].flash -= dt;
+        }
+
+        // Câmera
+        const targetX = Math.max(0, Math.min(currentStage.width - viewW, miner.x - viewW * 0.35));
+        const targetY = Math.max(-130, Math.min(110, miner.y - viewH * 0.62));
+        state.camX += (targetX - state.camX) * Math.min(1, dt * 8);
+        state.camY += (targetY - state.camY) * Math.min(1, dt * 6);
+
+        if (state.shakeTime > 0) state.shakeTime -= dt;
+
+        refreshHud();
+      }
+
+      // ========================================================================
+      // 8. RENDERIZAÇÃO (MAPA DE MUNDOS E FASE)
+      // ========================================================================
+      function roundPath(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      }
+
+      function drawMinerCharacter(x, y, w, h, facing, walkCycle, tool, swingTimer, invuln) {
+        if (invuln && Math.floor(state.clock * 18) % 2 === 0) return;
+        ctx.save();
+        ctx.translate(x + w / 2, y + h / 2);
+        ctx.scale(facing, 1);
+
+        const leg = Math.sin(walkCycle) * 5;
+        ctx.fillStyle = '#1d4ed8';
+        roundPath(-10 + leg, 6, 8, 16, 3);
+        ctx.fill();
+        roundPath(2 - leg, 6, 8, 16, 3);
+        ctx.fill();
+
+        ctx.fillStyle = '#451a03';
+        roundPath(-11 + leg, 18, 10, 6, 2);
+        ctx.fill();
+        roundPath(1 - leg, 18, 10, 6, 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#b45309';
+        roundPath(-12, -8, 24, 18, 5);
+        ctx.fill();
+
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(-8, -8, 4, 16);
+        ctx.fillRect(4, -8, 4, 16);
+
+        ctx.fillStyle = '#fed7aa';
+        roundPath(-10, -22, 20, 16, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(3, -17, 3.5, 4.5);
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(0, -20, 12, Math.PI, 0);
+        ctx.fill();
+        roundPath(-14, -22, 28, 5, 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fef08a';
+        roundPath(7, -27, 6, 6, 2);
+        ctx.fill();
+
+        const angle = swingTimer > 0 ? -0.9 + (1 - swingTimer / 0.24) * 2.1 : -0.25 + Math.sin(walkCycle) * 0.1;
+        ctx.save();
+        ctx.translate(4, -2);
+        ctx.rotate(angle);
+        if (tool === 'pickaxe') {
+          ctx.fillStyle = '#92400e';
+          roundPath(0, -2, 24, 4, 2);
+          ctx.fill();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(20, 0, 11, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#f59e0b';
+          roundPath(0, -6, 5, 12, 2);
+          ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.moveTo(5, -3.5);
+          ctx.lineTo(32, -3.5);
+          ctx.lineTo(38, 0);
+          ctx.lineTo(32, 3.5);
+          ctx.lineTo(5, 3.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function renderWorldMap() {
+        const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+        bg.addColorStop(0, '#0f172a');
+        bg.addColorStop(0.55, '#1e3a5f');
+        bg.addColorStop(1, '#065f46');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        for (let i = 0; i < WORLDS.length; i++) {
+          const w = WORLDS[i];
+          const wx = w.mapCenter.x * viewW;
+          const wy = w.mapCenter.y * viewH;
+          const rx = Math.max(76, viewW * 0.085);
+          const ry = Math.max(62, viewH * 0.125);
+
+          ctx.fillStyle = w.deepSoil;
+          ctx.beginPath();
+          ctx.ellipse(wx, wy + 12, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = w.nearHill;
+          ctx.beginPath();
+          ctx.ellipse(wx, wy + 2, rx, ry * 0.9, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = w.trim;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.font = '700 13px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(w.title, wx, wy - ry - 12);
+        }
+
+        for (let i = 0; i < MAP_NODES.length - 1; i++) {
+          const a = MAP_NODES[i];
+          const b = MAP_NODES[i + 1];
+          const openPath = b.index < state.unlockedCount;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(a.rx * viewW, a.ry * viewH);
+          ctx.lineTo(b.rx * viewW, b.ry * viewH);
+          ctx.strokeStyle = openPath ? '#fbbf24' : 'rgba(148, 163, 184, 0.32)';
+          ctx.lineWidth = openPath ? 5 : 3;
+          ctx.setLineDash([8, 7]);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = 0; i < MAP_NODES.length; i++) {
+          const node = MAP_NODES[i];
+          const nx = node.rx * viewW;
+          const ny = node.ry * viewH;
+          const unlocked = node.index < state.unlockedCount;
+          const cleared = state.clearedSet.has(node.index);
+          const active = node.worldIdx === state.worldIdx && node.stageIdx === state.stageIdx;
+
+          if (active) {
+            ctx.beginPath();
+            ctx.arc(nx, ny, 22 + Math.sin(state.clock * 6) * 4, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.arc(nx, ny, node.stage.kind === 'hard' ? 18 : 15, 0, Math.PI * 2);
+          if (!unlocked) ctx.fillStyle = '#334155';
+          else if (cleared) ctx.fillStyle = '#10b981';
+          else if (node.stage.kind === 'hard') ctx.fillStyle = '#a855f7';
+          else ctx.fillStyle = '#f59e0b';
+          ctx.fill();
+          ctx.lineWidth = active ? 3.5 : 2;
+          ctx.strokeStyle = active ? '#ffffff' : '#0f172a';
+          ctx.stroke();
+
+          ctx.font = 'bold 12px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(!unlocked ? '🔒' : node.stage.kind === 'hard' ? '👑' : String(node.stageIdx + 1), nx, ny);
+
+          if (active) {
+            drawMinerCharacter(nx - 14, ny - 52 + Math.sin(state.clock * 7) * 3, 28, 38, 1, 0, 'pickaxe', 0, false);
+          }
+        }
+
+        const sel = MAP_NODES[state.worldIdx * 4 + state.stageIdx];
+        const cardW = Math.min(540, viewW - 28);
+        const cardX = (viewW - cardW) / 2;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+        roundPath(cardX, 16, cardW, 102, 18);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '700 12px Nunito, sans-serif';
+        ctx.fillText(sel.world.name.toUpperCase(), viewW / 2, 38);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 20px Fredoka, sans-serif';
+        ctx.fillText(sel.stage.label, viewW / 2, 62);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 12px Nunito, sans-serif';
+        ctx.fillText(sel.stage.hint, viewW / 2, 85);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '700 12px Nunito, sans-serif';
+        ctx.fillText('Clique na fase ou pressione ENTER / ESPAÇO para jogar', viewW / 2, 105);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+        roundPath(16, viewH - 54, 224, 38, 12);
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '800 13px Nunito, sans-serif';
+        ctx.fillText('Carvão: ' + state.coal + '   |   Ferro: ' + state.iron, 28, viewH - 30);
+      }
+
+      function renderStage() {
+        if (!currentStage || !miner) return;
+        const w = currentStage.world;
+
+        const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+        sky.addColorStop(0, w.skyTop);
+        sky.addColorStop(1, w.skyBottom);
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        ctx.fillStyle = w.farHill;
+        for (let i = -1; i < 12; i++) {
+          const hx = i * 320 - ((state.camX * 0.2) % 320);
+          ctx.beginPath();
+          ctx.moveTo(hx, viewH);
+          ctx.lineTo(hx + 160, viewH * 0.42);
+          ctx.lineTo(hx + 320, viewH);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.fillStyle = w.nearHill;
+        for (let i = -1; i < 14; i++) {
+          const nx = i * 250 - ((state.camX * 0.4) % 250);
+          ctx.beginPath();
+          ctx.arc(nx + 125, viewH * 0.86, 165, Math.PI, 0);
+          ctx.fill();
+        }
+
+        ctx.save();
+        const sx = state.shakeTime > 0 ? (Math.random() - 0.5) * state.shakeMag * 2 : 0;
+        const sy = state.shakeTime > 0 ? (Math.random() - 0.5) * state.shakeMag * 2 : 0;
+        ctx.translate(-state.camX + sx, -state.camY + sy);
+
+        for (let i = 0; i < currentStage.solids.length; i++) {
+          const s = currentStage.solids[i];
+          if (s.kind === 'wall') continue;
+          ctx.fillStyle = w.deepSoil;
+          roundPath(s.x, s.y, s.w, s.h, 8);
+          ctx.fill();
+          ctx.fillStyle = s.kind === 'ground' ? w.topSoil : w.trim;
+          roundPath(s.x, s.y, s.w, 12, 6);
+          ctx.fill();
+        }
+
+        for (let i = 0; i < currentStage.oneWays.length; i++) {
+          const ow = currentStage.oneWays[i];
+          ctx.fillStyle = '#d97706';
+          roundPath(ow.x, ow.y, ow.w, ow.h, 6);
+          ctx.fill();
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        for (let i = 0; i < currentStage.ores.length; i++) {
+          const ore = currentStage.ores[i];
+          ctx.save();
+          if (ore.flash > 0) ctx.filter = 'brightness(1.8)';
+          ctx.fillStyle = '#475569';
+          roundPath(ore.x, ore.y, ore.w, ore.h, 8);
+          ctx.fill();
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          ctx.fillStyle = ore.kind === 'coal' ? '#0f172a' : '#bae6fd';
+          roundPath(ore.x + 7, ore.y + 7, 11, 11, 3);
+          ctx.fill();
+          roundPath(ore.x + 21, ore.y + 12, 12, 10, 3);
+          ctx.fill();
+          roundPath(ore.x + 11, ore.y + 23, 13, 10, 3);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ore.kind === 'coal' ? 'CARVÃO' : 'FERRO', ore.x + ore.w / 2, ore.y - 6);
+          ctx.restore();
+        }
+
+        for (let i = 0; i < currentStage.foods.length; i++) {
+          const fd = currentStage.foods[i];
+          if (fd.taken) continue;
+          const bob = Math.sin(state.clock * 4.5 + fd.phase) * 5;
+          ctx.beginPath();
+          ctx.arc(fd.x + 16, fd.y + 16 + bob, 19, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(74, 222, 128, 0.22)';
+          ctx.fill();
+          ctx.font = '25px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(fd.emoji, fd.x + 16, fd.y + 16 + bob);
+        }
+
+        if (currentStage.campfire) {
+          const cf = currentStage.campfire;
+          ctx.fillStyle = '#78350f';
+          roundPath(cf.x + 4, cf.y + 34, 40, 10, 4);
+          ctx.fill();
+          const flick = Math.sin(state.clock * 15) * 4;
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.moveTo(cf.x + 10, cf.y + 36);
+          ctx.quadraticCurveTo(cf.x + 24, cf.y - 6 + flick, cf.x + 38, cf.y + 36);
+          ctx.fill();
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(cf.x + 16, cf.y + 36);
+          ctx.quadraticCurveTo(cf.x + 24, cf.y + 8 - flick, cf.x + 32, cf.y + 36);
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
+          ctx.font = '800 12px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('FOGUEIRA', cf.x + 24, cf.y - 10);
+        }
+
+        for (let i = 0; i < currentStage.enemies.length; i++) {
+          const en = currentStage.enemies[i];
+          ctx.save();
+          if (en.flash > 0) ctx.filter = 'brightness(2)';
+          if (en.kind === 'zombie') {
+            ctx.fillStyle = '#166534';
+            roundPath(en.x + 4, en.y + 16, en.w - 8, en.h - 16, 5);
+            ctx.fill();
+            ctx.fillStyle = '#4ade80';
+            roundPath(en.x + 5, en.y, en.w - 10, 18, 6);
+            ctx.fill();
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(en.x + (en.facing === 1 ? 20 : 8), en.y + 6, 4, 4);
+          } else {
+            const wing = Math.sin(en.anim * 2.5) * 9;
+            ctx.fillStyle = '#581c87';
+            ctx.beginPath();
+            ctx.moveTo(en.x + en.w / 2, en.y + 12);
+            ctx.lineTo(en.x - 10, en.y + wing);
+            ctx.lineTo(en.x + 6, en.y + 20);
+            ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(en.x + en.w / 2, en.y + 12);
+            ctx.lineTo(en.x + en.w + 10, en.y + wing);
+            ctx.lineTo(en.x + en.w - 6, en.y + 20);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#3b0764';
+            ctx.beginPath();
+            ctx.arc(en.x + en.w / 2, en.y + 13, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(en.x + 12, en.y + 10, 3, 3);
+            ctx.fillRect(en.x + 21, en.y + 10, 3, 3);
+          }
+          ctx.restore();
+        }
+
+        if (currentStage.boss && !currentStage.boss.defeated) {
+          const b = currentStage.boss;
+          ctx.save();
+          if (b.flash > 0) ctx.filter = 'brightness(2)';
+          ctx.fillStyle = '#3b0764';
+          roundPath(b.x + 6, b.y + 28, b.w - 12, b.h - 28, 10);
+          ctx.fill();
+          ctx.fillStyle = '#22c55e';
+          roundPath(b.x + 10, b.y + 4, b.w - 20, 28, 8);
+          ctx.fill();
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.moveTo(b.x + 14, b.y + 4);
+          ctx.lineTo(b.x + 22, b.y - 10);
+          ctx.lineTo(b.x + 33, b.y + 2);
+          ctx.lineTo(b.x + 44, b.y - 10);
+          ctx.lineTo(b.x + 52, b.y + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#f43f5e';
+          ctx.fillRect(b.x + (b.facing === 1 ? 38 : 16), b.y + 13, 7, 6);
+          ctx.restore();
+        }
+
+        drawMinerCharacter(
+          miner.x,
+          miner.y,
+          miner.w,
+          miner.h,
+          miner.facing,
+          miner.walkCycle,
+          miner.tool,
+          miner.swingTimer,
+          miner.invuln > 0
+        );
+
+        for (let i = 0; i < currentStage.waters.length; i++) {
+          const wt = currentStage.waters[i];
+          const wGrad = ctx.createLinearGradient(0, wt.y, 0, wt.y + wt.h);
+          wGrad.addColorStop(0, 'rgba(56, 189, 248, 0.62)');
+          wGrad.addColorStop(1, 'rgba(2, 132, 199, 0.85)');
+          ctx.fillStyle = wGrad;
+          ctx.fillRect(wt.x, wt.y, wt.w, wt.h);
+        }
+
+        for (let i = 0; i < currentStage.particles.length; i++) {
+          const p = currentStage.particles[i];
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (let i = 0; i < currentStage.texts.length; i++) {
+          const t = currentStage.texts[i];
+          ctx.globalAlpha = Math.min(1, t.life * 1.4);
+          ctx.font = '800 14px Fredoka, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#0f172a';
+          ctx.fillText(t.text, t.x + 1, t.y + 1);
+          ctx.fillStyle = t.color;
+          ctx.fillText(t.text, t.x, t.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      // ========================================================================
+      // 9. LOOP PRINCIPAL COM REQUESTANIMATIONFRAME E DELTA TIME LIMITADO
+      // ========================================================================
+      let prevStamp = 0;
+
+      function mainLoop(timestamp) {
+        try {
+          const now = typeof timestamp === 'number' ? timestamp : performance.now();
+          const rawDt = prevStamp > 0 ? (now - prevStamp) / 1000 : 0.016;
+          const dt = Math.max(0, Math.min(0.05, Number.isFinite(rawDt) ? rawDt : 0.016));
+          prevStamp = now;
+          state.clock += dt;
+
+          if (state.mode === 'PLAYING') {
+            stepGameplay(dt);
+          }
+
+          if (ctx) {
+            if (state.mode === 'PLAYING' || state.mode === 'RESULT') {
+              renderStage();
+            } else {
+              renderWorldMap();
+            }
+          }
+        } catch (_e) {
+          // Protege o loop contra erros inesperados
+        } finally {
+          input.jumpJustPressed = false;
+          input.mineJustPressed = false;
+          input.swordJustPressed = false;
+          requestAnimationFrame(mainLoop);
+        }
+      }
+
+      window.addEventListener('load', function () {
+        syncCanvasSize();
+        setOverlayState('START');
+        prevStamp = performance.now();
+        requestAnimationFrame(mainLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
